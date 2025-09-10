@@ -1,42 +1,99 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>Fall Detection</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fall & Health Monitoring</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+
+    body {
+      background: linear-gradient(to right, #0f2027, #203a43, #2c5364);
+      color: #fff;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      text-align: center;
+      padding-top: 50px;
+    }
+
+    .container {
+      background: rgba(0,0,0,0.6);
+      padding: 40px 60px;
+      border-radius: 15px;
+      box-shadow: 0 0 30px rgba(0,0,0,0.5);
+      width: 90%;
+      max-width: 600px;
+      margin-bottom: 50px;
+    }
+
+    img { width: 80px; height: 80px; margin-bottom: 20px; border-radius: 50%; border:2px solid #fff; }
+    h1 { margin-bottom: 30px; font-size:1.8rem; }
+    #status { font-size:1.5rem; font-weight:bold; padding:15px; border-radius:10px; margin-bottom:30px; transition: all 0.3s ease; }
+
+    .normal { background: rgba(0,128,0,0.2); color:#00ff00; }
+    .fall { background: rgba(255,0,0,0.2); color:#ff3333; animation: blink 1s infinite; }
+    .emergency { background: rgba(139,0,0,0.3); color:#ff0000; animation: blink 0.5s infinite; }
+
+    @keyframes blink { 0% {opacity:1;} 50% {opacity:0.3;} 100% {opacity:1;} }
+  </style>
 </head>
 <body>
-  <img src="image-1757260797899.jpeg" alt="" width="60px" height="60px">
-  <h1>Fall Detection System</h1>
-  <div id="status">Waiting...</div>
+  <div class="container">
+    <img src="image-1757260797899.jpeg" alt="Logo">
+    <h1>Fall Detection System</h1>
+    <div id="status" class="normal">Waiting...</div>
+  </div>
+
+  <!-- Only fall sound -->
+  <audio id="fall-sound" src="siren-alert-96052_t3q1gL4a.mp3" preload="auto"></audio>
 
   <script>
+    const fallSound = document.getElementById("fall-sound");
+    fallSound.loop = true;
+
+    // Unlock sound after first user click (fix autoplay block)
+    document.body.addEventListener("click", () => {
+      fallSound.play().then(() => fallSound.pause());
+    }, { once: true });
+
+    let lastFallStatus = "normal";
+
     async function checkFall() {
       try {
         const response = await fetch("http://localhost:5000/fall-status");
         const data = await response.json();
+        const statusDiv = document.getElementById("status");
 
         if (data.emergency) {
-          // 🚨 Emergency triggered (fall for 10+ sec)
-          document.getElementById("status").innerText = "🚨 EMERGENCY CALL!";
-          document.getElementById("status").style.color = "darkred";
+          statusDiv.innerText = "🚨 EMERGENCY CALL!";
+          statusDiv.className = "emergency";
+          if (lastFallStatus !== "emergency") fallSound.play();
+          lastFallStatus = "emergency";
         } else if (data.fall) {
-          // ⚠️ Fall detected but not yet emergency
-          document.getElementById("status").innerText = "⚠️ FALL DETECTED!";
-          document.getElementById("status").style.color = "red";
+          statusDiv.innerText = "⚠️ FALL DETECTED!";
+          statusDiv.className = "fall";
+          if (lastFallStatus !== "fall") fallSound.play();
+          lastFallStatus = "fall";
         } else {
-          // ✅ Normal
-          document.getElementById("status").innerText = "✅ Normal";
-          document.getElementById("status").style.color = "green";
+          statusDiv.innerText = "✅ Normal";
+          statusDiv.className = "normal";
+          if (lastFallStatus !== "normal") {
+            fallSound.pause();
+            fallSound.currentTime = 0;
+          }
+          lastFallStatus = "normal";
         }
       } catch (error) {
-        document.getElementById("status").innerText = "❌ Cannot connect to server";
-        document.getElementById("status").style.color = "gray";
+        const statusDiv = document.getElementById("status");
+        statusDiv.innerText = "❌ Cannot connect to server";
+        statusDiv.className = "normal";
+        statusDiv.style.color = "gray";
       }
     }
 
-    // Run immediately on page load
     checkFall();
-
-    // Then check every 2 seconds
     setInterval(checkFall, 2000);
   </script>
 </body>

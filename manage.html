@@ -1,0 +1,186 @@
+<h2>Patient Management</h2>
+
+<form id="add-patient-form">
+  <input type="text" id="name" placeholder="Patient Name" required>
+  <input type="text" id="bed" placeholder="Bed Number" required>
+  <input type="text" id="ring" placeholder="Ring ID" required>
+  <button type="submit">Add Patient</button>
+</form>
+
+<div id="patient-list"></div>
+
+<script>
+async function loadPatients() {
+    const res = await fetch("http://localhost:5001/patients");
+    const data = await res.json();
+    let html = "";
+    data.forEach(p => {
+        html += `
+        <div class="patient-card">
+            <div class="patient-info">
+                <span class="patient-name">👤 ${p.name}</span>
+                <span class="patient-bed">Bed No : ${p.bed}</span>
+                <span class="patient-ring">Ring ID : ${p.ring_id}</span>
+            </div>
+            <button class="delete-btn" onclick="deletePatient('${p.ring_id}')">Delete</button>
+        </div>`;
+    });
+    document.getElementById("patient-list").innerHTML = html;
+}
+
+async function deletePatient(ring_id){
+    await fetch(`http://localhost:5001/patients/${ring_id}`, { method: "DELETE" });
+    loadPatients();
+}
+
+document.getElementById("add-patient-form").addEventListener("submit", async (e)=>{
+    e.preventDefault();
+    const name = document.getElementById("name").value;
+    const bed = document.getElementById("bed").value;
+    const ring = document.getElementById("ring").value;
+
+    await fetch("http://localhost:5001/patients", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, bed, ring_id: ring })
+    });
+    loadPatients();
+    e.target.reset();
+});
+
+loadPatients();
+</script>
+
+<style>
+/* Background Style */
+body {
+  margin: 0;
+  padding: 0;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: linear-gradient(to right, #0f2027, #203a43, #2c5364);
+  color: #fff;
+  text-align: center;
+  min-height: 100vh;
+  padding: 40px 0;
+}
+
+/* Section Title */
+h2 {
+  font-size: 2rem;
+  color: #00e5ff;
+  text-shadow: 0 0 10px rgba(0,229,255,0.8);
+  margin-bottom: 20px;
+  letter-spacing: 1px;
+}
+
+/* Form Styling */
+form {
+  background: rgba(255, 255, 255, 0.05);
+  padding: 20px;
+  border-radius: 15px;
+  box-shadow: 0 0 15px rgba(0, 229, 255, 0.3);
+  display: inline-block;
+  margin-bottom: 25px;
+  width: 90%;
+  max-width: 500px;
+}
+
+input {
+  padding: 10px;
+  margin: 6px;
+  border-radius: 8px;
+  border: 1px solid #00e5ff;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 14px;
+  outline: none;
+}
+
+input::placeholder {
+  color: #aaa;
+}
+
+button {
+  background: #00e5ff;
+  color: #000;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
+  transition: all 0.3s ease;
+}
+
+button:hover {
+  background: #00b8cc;
+  box-shadow: 0 0 15px rgba(0, 229, 255, 1);
+}
+
+/* Patient List */
+#patient-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  max-width: 600px;
+  margin: 20px auto 0;
+}
+
+/* Patient Card Styling */
+.patient-card {
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  border-radius: 12px;
+  box-shadow: 0 0 15px rgba(0,229,255,0.15);
+  padding: 15px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  backdrop-filter: blur(6px);
+  transition: transform 0.2s ease, box-shadow 0.3s ease;
+}
+
+.patient-card:hover {
+  transform: scale(1.02);
+  box-shadow: 0 0 20px rgba(0, 229, 255, 0.3);
+}
+
+/* Patient Info */
+.patient-info {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.patient-name {
+  font-size: 1.3rem;
+  font-weight: bold;
+  color: #00e5ff;
+  margin-bottom: 5px;
+}
+
+.patient-bed, .patient-ring {
+  font-size: 1rem;
+  color: #ddd;
+}
+
+/* Delete Button */
+.delete-btn {
+  background-color: #ff3b3b;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  border: none;
+  cursor: pointer;
+  font-weight: bold;
+  color: #fff;
+  box-shadow: 0 0 8px rgba(255,59,59,0.4);
+  transition: all 0.3s ease;
+}
+
+.delete-btn:hover {
+  background-color: #cc2c2c;
+  box-shadow: 0 0 15px rgba(255,59,59,0.7);
+}
+</style>

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fall & Health Monitoring</title>
+  <style>
+    /* Full Page Background */
+    body {
+      margin: 0;
+      font-family: "Segoe UI", sans-serif;
+      background: linear-gradient(to right, #0f2027, #203a43, #2c5364);
+      color: white;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 40px;
+    }
+
+    /* Section Title */
+    .section-title {
+      font-size: 2rem;
+      margin-top: 10px;
+      margin-bottom: 20px;
+      text-align: center;
+      color: #00d9ff;
+      text-shadow: 0 0 12px rgba(0, 217, 255, 0.8), 0 0 25px rgba(0, 217, 255, 0.5);
+      letter-spacing: 1px;
+    }
+
+    /* Manage Button (Top Right) */
+    .manage-btn-container {
+      position: absolute;
+      top: 20px;
+      right: 30px;
+    }
+
+    .manage-btn {
+      background: linear-gradient(135deg, #00d9ff, #0077ff);
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      font-size: 0.95rem;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(0, 217, 255, 0.6);
+      transition: all 0.3s ease;
+    }
+
+    .manage-btn:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 20px rgba(0, 217, 255, 0.9);
+    }
+
+    /* Container */
+    .health-container {
+      margin: 20px auto;
+      padding: 25px;
+      width: 70%;
+    }
+
+    /* No Alert State */
+    .no-alert {
+      text-align: center;
+      color: #00ff66;
+      font-size: 1.5rem;
+      font-weight: bold;
+      text-shadow: 0 0 10px rgba(0, 255, 102, 0.7);
+    }
+
+    /* Alerts List */
+    .health-container ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .health-container li {
+      background: rgba(255, 0, 0, 0.15);
+      border-left: 6px solid #ff1e1e;
+      margin-bottom: 30px;
+      padding: 14px 18px;
+      font-size: 1.1rem;
+      font-weight: 500;
+      color: #ff4c4c;
+      border-radius: 10px;
+      animation: blink 1s infinite;
+      box-shadow: 0 0 10px rgba(255, 0, 0, 0.3);
+    }
+
+    .health-container li b {
+      color: #fff;
+      font-size: 1.2rem;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    /* Optional: blinking red banner for critical alert */
+    #critical-banner {
+      position: fixed;
+      top: 0;
+      width: 100%;
+      background: red;
+      color: white;
+      text-align: center;
+      font-size: 1.5rem;
+      padding: 10px 0;
+      display: none;
+      animation: blink 1s infinite;
+      z-index: 9999;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="critical-banner">🚨 Critical Patient Alerts!</div>
+
+  <h2 class="section-title">🩺 Patient Health Alerts</h2>
+
+  <!-- Manage Patients Button -->
+  <div class="manage-btn-container">
+    <button class="manage-btn" onclick="window.location.href='manage.html'">👥 Manage Patients</button>
+  </div>
+
+  <div id="health-alerts" class="health-container">
+    <div class="no-alert">✅ All patients stable</div>
+  </div>
+
+  <audio id="health-sound" src="siren-alert-96052_t3q1gL4a.mp3" preload="auto"></audio>
+
+  <script>
+    const healthDiv = document.getElementById("health-alerts");
+    const healthSound = document.getElementById("health-sound");
+    const criticalBanner = document.getElementById("critical-banner");
+    healthSound.loop = true;
+
+    let alertActive = false;
+
+    // Unlock audio context on page load using silent AudioContext
+    window.addEventListener('load', () => {
+        try {
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const buffer = audioCtx.createBuffer(1, 1, 22050);
+            const source = audioCtx.createBufferSource();
+            source.buffer = buffer;
+            source.connect(audioCtx.destination);
+            source.start(0);
+            console.log("Audio context unlocked");
+        } catch(e) {
+            console.log("Audio context unlock failed", e);
+        }
+    });
+
+    // Function to check health
+    async function checkHealth() {
+        try {
+            const res = await fetch("http://localhost:5001/health-status");
+            const data = await res.json();
+
+            if (data.length > 0) {
+                // Show alerts
+                let html = "<ul>";
+                data.forEach(p => {
+                    html += `<li>🚨 <b>${p.name}</b> (Bed ${p.bed}) - ${p.problem} 
+                             <br>BP: ${p.bp}, HR: ${p.hr}</li>`;
+                });
+                html += "</ul>";
+                healthDiv.innerHTML = html;
+
+                // Show critical banner
+                criticalBanner.style.display = "block";
+
+                // Play siren if not already active
+                if (!alertActive) {
+                    healthSound.play().catch(e => console.log("Audio play error:", e));
+                    alertActive = true;
+                }
+
+            } else {
+                healthDiv.innerHTML = '<div class="no-alert">✅ All patients stable</div>';
+                criticalBanner.style.display = "none";
+
+                // Stop siren
+                if (alertActive) {
+                    healthSound.pause();
+                    healthSound.currentTime = 0;
+                    alertActive = false;
+                }
+            }
+        } catch (err) {
+            healthDiv.innerHTML = '<div class="no-alert" style="color:#ff4444;">❌ Cannot connect to health server</div>';
+            criticalBanner.style.display = "none";
+            if (alertActive) {
+                healthSound.pause();
+                healthSound.currentTime = 0;
+                alertActive = false;
+            }
+        }
+    }
+
+    // Run immediately and every 5 seconds
+    checkHealth();
+    setInterval(checkHealth, 5000);
+  </script>
+
+</body>
+</html>
