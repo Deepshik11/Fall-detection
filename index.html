@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Fall Detection</title>
+</head>
+<body>
+  <img src="image-1757260797899.jpeg" alt="" width="60px" height="60px">
+  <h1>Fall Detection System</h1>
+  <div id="status">Waiting...</div>
+
+  <script>
+    async function checkFall() {
+      try {
+        const response = await fetch("http://localhost:5000/fall-status");
+        const data = await response.json();
+
+        if (data.emergency) {
+          // 🚨 Emergency triggered (fall for 10+ sec)
+          document.getElementById("status").innerText = "🚨 EMERGENCY CALL!";
+          document.getElementById("status").style.color = "darkred";
+        } else if (data.fall) {
+          // ⚠️ Fall detected but not yet emergency
+          document.getElementById("status").innerText = "⚠️ FALL DETECTED!";
+          document.getElementById("status").style.color = "red";
+        } else {
+          // ✅ Normal
+          document.getElementById("status").innerText = "✅ Normal";
+          document.getElementById("status").style.color = "green";
+        }
+      } catch (error) {
+        document.getElementById("status").innerText = "❌ Cannot connect to server";
+        document.getElementById("status").style.color = "gray";
+      }
+    }
+
+    // Run immediately on page load
+    checkFall();
+
+    // Then check every 2 seconds
+    setInterval(checkFall, 2000);
+  </script>
+</body>
+</html>
