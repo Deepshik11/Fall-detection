@@ -1,186 +1,370 @@
-<h2>Patient Management</h2>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Patient Management</title>
+  <style>
+    /* ==== GLOBAL STYLES ==== */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
 
-<form id="add-patient-form">
-  <input type="text" id="name" placeholder="Patient Name" required>
-  <input type="text" id="bed" placeholder="Bed Number" required>
-  <input type="text" id="ring" placeholder="Ring ID" required>
-  <button type="submit">Add Patient</button>
-</form>
+    body {
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      color: #fff;
+      min-height: 100vh;
+      padding: 40px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
 
-<div id="patient-list"></div>
+    h2 {
+      font-size: 2rem;
+      color: #00e5ff;
+      text-shadow: 0 0 15px rgba(0, 229, 255, 0.7);
+      margin-bottom: 20px;
+    }
 
-<script>
-async function loadPatients() {
-    const res = await fetch("http://localhost:5001/patients");
-    const data = await res.json();
-    let html = "";
-    data.forEach(p => {
-        html += `
+    /* ==== FORM ==== */
+    form {
+      background: rgba(255, 255, 255, 0.05);
+      padding: 20px;
+      border-radius: 15px;
+      box-shadow: 0 0 20px rgba(0, 229, 255, 0.3);
+      backdrop-filter: blur(10px);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      width: 90%;
+      max-width: 700px;
+      margin-bottom: 25px;
+    }
+
+    .form-group {
+      position: relative;
+      flex: 1;
+      min-width: 150px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 12px 10px;
+      border-radius: 8px;
+      border: 1px solid #00e5ff;
+      background: rgba(255, 255, 255, 0.07);
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+    }
+
+    input::placeholder {
+      color: transparent;
+    }
+
+    label {
+      position: absolute;
+      top: 50%;
+      left: 12px;
+      transform: translateY(-50%);
+      color: #aaa;
+      font-size: 14px;
+      pointer-events: none;
+      transition: 0.3s ease;
+    }
+
+    input:focus + label,
+    input:not(:placeholder-shown) + label,
+    select:focus + label,
+    select:not(:placeholder-shown) + label {
+      top: -6px;
+      left: 8px;
+      font-size: 12px;
+      background-color: #0f2027;
+      padding: 0 4px;
+      color: #00e5ff;
+    }
+
+    button {
+      background: #00e5ff;
+      color: #000;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-weight: bold;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(0, 229, 255, 0.7);
+      transition: all 0.3s ease;
+    }
+
+    button:hover {
+      background: #00b8cc;
+      box-shadow: 0 0 15px rgba(0, 229, 255, 1);
+    }
+
+    /* ==== SEARCH AND SORT ==== */
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      max-width: 700px;
+      width: 100%;
+      margin-bottom: 20px;
+    }
+
+    .search-box {
+      position: relative;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 12px 40px 12px 40px;
+      border-radius: 8px;
+      border: 1px solid #00e5ff;
+      background: rgba(255, 255, 255, 0.07);
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .search-box i {
+      position: absolute;
+      top: 50%;
+      left: 12px;
+      transform: translateY(-50%);
+      font-size: 18px;
+      color: #00e5ff;
+      pointer-events: none;
+    }
+
+    .controls select {
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #00e5ff;
+      background: rgba(255, 255, 255, 0.07);
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+    }
+
+    /* ==== PATIENT LIST ==== */
+    #patient-list {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      max-width: 700px;
+      width: 100%;
+    }
+
+    /* ==== PATIENT CARD ==== */
+    .patient-card {
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      border-radius: 12px;
+      box-shadow: 0 0 15px rgba(0, 229, 255, 0.1);
+      padding: 15px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      backdrop-filter: blur(6px);
+      transition: transform 0.2s ease, box-shadow 0.3s ease;
+    }
+
+    .patient-card:hover {
+      transform: scale(1.02);
+      box-shadow: 0 0 20px rgba(0, 229, 255, 0.4);
+    }
+
+    .patient-info {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .patient-name {
+      font-size: 1.2rem;
+      font-weight: bold;
+      color: #00e5ff;
+    }
+
+    .patient-bed,
+    .patient-ring,
+    .added-time {
+      font-size: 0.9rem;
+      color: #ccc;
+    }
+
+    /* STATUS BADGE */
+    .status {
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: bold;
+      color: #fff;
+    }
+
+    .occupied {
+      background: #ff3b3b;
+      padding: 8px 14px;
+      margin-right: 24px;
+    }
+
+    .connected {
+      background: #00c853;
+      padding: 8px 14px;
+      margin-right: 24px;
+    }
+
+    /* DELETE BUTTON */
+    .delete-btn {
+      background-color: #ff3b3b;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+      color: #fff;
+      box-shadow: 0 0 8px rgba(255, 59, 59, 0.4);
+      transition: all 0.3s ease;
+    }
+
+    .delete-btn:hover {
+      background-color: #cc2c2c;
+      box-shadow: 0 0 15px rgba(255, 59, 59, 0.7);
+    }
+  </style>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+  <h2>Patient Management</h2>
+
+  <!-- ADD PATIENT FORM -->
+  <form id="add-patient-form">
+    <div class="form-group">
+      <input type="text" id="name" placeholder=" " required>
+      <label for="name">Patient Name</label>
+    </div>
+    <div class="form-group">
+      <input type="text" id="bed" placeholder=" " required>
+      <label for="bed">Bed Number</label>
+    </div>
+    <div class="form-group">
+      <input type="text" id="ring" placeholder=" " required>
+      <label for="ring">Ring ID</label>
+    </div>
+    <div class="form-group">
+      <select id="status" required>
+        <option value="" disabled selected hidden></option>
+        <option value="connected">Connected</option>
+        <option value="occupied">Occupied</option>
+      </select>
+      <label for="status">Status</label>
+    </div>
+    <button type="submit">Add Patient</button>
+  </form>
+
+  <!-- SEARCH AND SORT -->
+  <div class="controls">
+    <div class="search-box">
+      <i class="fas fa-search"></i>
+      <input style="color: white;" type="text" id="search" placeholder="Search by name, bed or ring...">
+    </div>
+    <select id="sort">
+      <option  value="name">Sort by Name</option>
+      <option  value="bed">Sort by Bed</option>
+      <option  value="time">Sort by Added Time</option>
+    </select>
+  </div>
+
+  <!-- PATIENT LIST -->
+  <div id="patient-list"></div>
+
+  <script>
+    let patients = JSON.parse(localStorage.getItem("patients")) || [];
+
+    function loadPatients() {
+      renderPatients();
+    }
+
+    function renderPatients() {
+      const searchTerm = document.getElementById("search").value.toLowerCase();
+      const sortBy = document.getElementById("sort").value;
+
+      let filtered = patients.filter(p =>
+        p.name.toLowerCase().includes(searchTerm) ||
+        p.bed.toString().includes(searchTerm) ||
+        p.ring_id.toLowerCase().includes(searchTerm)
+      );
+
+      if (sortBy === "name") filtered.sort((a, b) => a.name.localeCompare(b.name));
+      else if (sortBy === "bed") filtered.sort((a, b) => a.bed - b.bed);
+      else if (sortBy === "time") filtered.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+      const html = filtered.map(p => `
         <div class="patient-card">
-            <div class="patient-info">
-                <span class="patient-name">👤 ${p.name}</span>
-                <span class="patient-bed">Bed No : ${p.bed}</span>
-                <span class="patient-ring">Ring ID : ${p.ring_id}</span>
-            </div>
+          <div class="patient-info">
+            <span class="patient-name">👤 ${p.name}</span>
+            <span class="patient-bed">Bed No: ${p.bed}</span>
+            <span class="patient-ring">Ring ID: ${p.ring_id}</span>
+            <span class="added-time">Added on ${new Date(p.created_at).toLocaleString()}</span>
+          </div>
+          <div>
+            <span class="status ${p.status === "connected" ? "connected" : "occupied"}">
+              ${p.status === "connected" ? "Connected" : "Occupied"}
+            </span>
             <button class="delete-btn" onclick="deletePatient('${p.ring_id}')">Delete</button>
-        </div>`;
+          </div>
+        </div>
+      `).join("");
+
+      document.getElementById("patient-list").innerHTML = html;
+    }
+
+    document.getElementById("add-patient-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const name = document.getElementById("name").value;
+      const bed = document.getElementById("bed").value;
+      const ring = document.getElementById("ring").value;
+      const status = document.getElementById("status").value;
+
+      if (patients.some(p => p.ring_id === ring)) {
+        alert("This Ring ID already exists!");
+        return;
+      }
+
+      const newPatient = {
+        name,
+        bed,
+        ring_id: ring,
+        status,
+        created_at: new Date().toISOString()
+      };
+
+      patients.push(newPatient);
+      localStorage.setItem("patients", JSON.stringify(patients));
+
+      renderPatients();
+      e.target.reset();
     });
-    document.getElementById("patient-list").innerHTML = html;
-}
 
-async function deletePatient(ring_id){
-    await fetch(`http://localhost:5001/patients/${ring_id}`, { method: "DELETE" });
+    function deletePatient(ring_id) {
+      patients = patients.filter(p => p.ring_id !== ring_id);
+      localStorage.setItem("patients", JSON.stringify(patients));
+      renderPatients();
+    }
+
+    document.getElementById("search").addEventListener("input", renderPatients);
+    document.getElementById("sort").addEventListener("change", renderPatients);
+
     loadPatients();
-}
-
-document.getElementById("add-patient-form").addEventListener("submit", async (e)=>{
-    e.preventDefault();
-    const name = document.getElementById("name").value;
-    const bed = document.getElementById("bed").value;
-    const ring = document.getElementById("ring").value;
-
-    await fetch("http://localhost:5001/patients", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, bed, ring_id: ring })
-    });
-    loadPatients();
-    e.target.reset();
-});
-
-loadPatients();
-</script>
-
-<style>
-/* Background Style */
-body {
-  margin: 0;
-  padding: 0;
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  background: linear-gradient(to right, #0f2027, #203a43, #2c5364);
-  color: #fff;
-  text-align: center;
-  min-height: 100vh;
-  padding: 40px 0;
-}
-
-/* Section Title */
-h2 {
-  font-size: 2rem;
-  color: #00e5ff;
-  text-shadow: 0 0 10px rgba(0,229,255,0.8);
-  margin-bottom: 20px;
-  letter-spacing: 1px;
-}
-
-/* Form Styling */
-form {
-  background: rgba(255, 255, 255, 0.05);
-  padding: 20px;
-  border-radius: 15px;
-  box-shadow: 0 0 15px rgba(0, 229, 255, 0.3);
-  display: inline-block;
-  margin-bottom: 25px;
-  width: 90%;
-  max-width: 500px;
-}
-
-input {
-  padding: 10px;
-  margin: 6px;
-  border-radius: 8px;
-  border: 1px solid #00e5ff;
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-  font-size: 14px;
-  outline: none;
-}
-
-input::placeholder {
-  color: #aaa;
-}
-
-button {
-  background: #00e5ff;
-  color: #000;
-  border: none;
-  padding: 10px 16px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: bold;
-  cursor: pointer;
-  box-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
-  transition: all 0.3s ease;
-}
-
-button:hover {
-  background: #00b8cc;
-  box-shadow: 0 0 15px rgba(0, 229, 255, 1);
-}
-
-/* Patient List */
-#patient-list {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-  max-width: 600px;
-  margin: 20px auto 0;
-}
-
-/* Patient Card Styling */
-.patient-card {
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid rgba(0, 229, 255, 0.3);
-  border-radius: 12px;
-  box-shadow: 0 0 15px rgba(0,229,255,0.15);
-  padding: 15px 20px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  backdrop-filter: blur(6px);
-  transition: transform 0.2s ease, box-shadow 0.3s ease;
-}
-
-.patient-card:hover {
-  transform: scale(1.02);
-  box-shadow: 0 0 20px rgba(0, 229, 255, 0.3);
-}
-
-/* Patient Info */
-.patient-info {
-  display: flex;
-  flex-direction: column;
-  text-align: left;
-}
-
-.patient-name {
-  font-size: 1.3rem;
-  font-weight: bold;
-  color: #00e5ff;
-  margin-bottom: 5px;
-}
-
-.patient-bed, .patient-ring {
-  font-size: 1rem;
-  color: #ddd;
-}
-
-/* Delete Button */
-.delete-btn {
-  background-color: #ff3b3b;
-  padding: 8px 14px;
-  border-radius: 8px;
-  font-size: 14px;
-  border: none;
-  cursor: pointer;
-  font-weight: bold;
-  color: #fff;
-  box-shadow: 0 0 8px rgba(255,59,59,0.4);
-  transition: all 0.3s ease;
-}
-
-.delete-btn:hover {
-  background-color: #cc2c2c;
-  box-shadow: 0 0 15px rgba(255,59,59,0.7);
-}
-</style>
+  </script>
+</body>
+</html>
