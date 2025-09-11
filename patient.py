@@ -42,30 +42,28 @@ def delete_patient(ring_id):
 @app.route("/health-status", methods=["GET"])
 @cross_origin()
 def health_status():
-    """Always return status for every patient."""
     status_list = []
+
     for p in patients:
-        # Check if patient currently has an alert
-        active_alert = next((a for a in alerts if a["name"] == p["name"] and a["bed"] == p["bed"]), None)
+        # Find alert for the patient
+        active_alert = next(
+            (a for a in alerts if a["name"] == p["name"] and a["bed"] == p["bed"]), None
+        )
+
         if active_alert:
+            # ✅ Only add patient if there’s an alert
             status_list.append({
                 "name": p["name"],
                 "bed": p["bed"],
                 "bp": active_alert["bp"],
                 "hr": active_alert["hr"],
                 "problem": active_alert["problem"],
-                "status": "occupied"  
+                "status": "alert"
             })
-        else:
-            status_list.append({
-                "name": p["name"],
-                "bed": p["bed"],
-                "bp": None,
-                "hr": None,
-                "problem": None,
-                "status": "connected"  # ✅ healthy
-            })
+        # else: do nothing (don’t include normal patient)
+
     return jsonify(status_list)
+
 
 def generate_fake_health_data():
     global alerts

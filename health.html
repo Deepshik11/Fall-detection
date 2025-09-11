@@ -21,7 +21,7 @@
     /* Section Title */
     .section-title {
       font-size: 2rem;
-      margin-top: 30px;
+      margin-top: 0;
       margin-bottom: 20px;
       text-align: center;
       color: #00d9ff;
@@ -57,12 +57,36 @@
       box-shadow: 0 0 25px rgba(0, 217, 255, 1);
     }
 
+    /* Flexbox wrapper for both sections */
+    .alerts-wrapper {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 30px;
+      width: 90%;
+      max-width: 1200px;
+      margin-top: 80px;
+      margin-bottom: 100px; /* room for Manage Patients button */
+    }
+
+    .alerts-column {
+      flex: 1;
+      min-width: 320px;
+    }
+
+    /* Responsive: stack vertically on small screens */
+    @media (max-width: 900px) {
+      .alerts-wrapper {
+        flex-direction: column;
+        gap: 20px;
+      }
+    }
+
     /* Container */
     .health-container {
       margin: 20px auto;
       padding: 25px;
-      width: 80%;
-      max-width: 900px;
+      width: 100%;
     }
 
     /* No Alert State */
@@ -195,10 +219,22 @@
 
   <div id="critical-banner">🚨 Critical Patient Alerts!</div>
 
-  <h2 class="section-title">🩺 Patient Health Alerts</h2>
+  <div class="alerts-wrapper">
+    <!-- Left Column: Patient Alerts -->
+    <div class="alerts-column">
+      <h2 class="section-title">🩺 Patient Health Alerts</h2>
+      <div id="health-alerts" class="health-container">
+        <div class="no-alert">✅ All patients stable</div>
+      </div>
+    </div>
 
-  <div id="health-alerts" class="health-container">
-    <div class="no-alert">✅ All patients stable</div>
+    <!-- Right Column: Fall Detection -->
+    <div class="alerts-column">
+      <h2 class="section-title">🤖 Fall Detection</h2>
+      <div id="fall-alerts" class="health-container">
+        <div class="no-alert">✅ No falls detected</div>
+      </div>
+    </div>
   </div>
 
   <!-- Manage Patients Button (Bottom Center) -->
@@ -214,12 +250,6 @@
       <div id="modalContent"></div>
     </div>
   </div>
-
-  <h2 class="section-title">🤖 Fall Detection</h2>
-<div id="fall-alerts" class="health-container">
-  <div class="no-alert">✅ No falls detected</div>
-</div>
-
 
   <audio id="health-sound" src="siren-alert-96052_t3q1gL4a.mp3" preload="auto"></audio>
 
@@ -253,7 +283,7 @@ window.addEventListener('load', () => {
 async function checkAlerts() {
     let hasCritical = false;
 
-    // --- 1) Fetch health alerts (ring data) ---
+    // --- 1) Fetch health alerts ---
     try {
         const res = await fetch("http://localhost:5001/health-status");
         const data = await res.json();
@@ -346,8 +376,5 @@ window.onclick = function(event) {
 checkAlerts();
 setInterval(checkAlerts, 5000);
 </script>
-
-
-
 </body>
 </html>
