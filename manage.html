@@ -82,10 +82,9 @@
     input:not(:placeholder-shown) + label,
     select:focus + label,
     select:not(:placeholder-shown) + label {
-      top: -6px;
+      top: -10px;
       left: 8px;
       font-size: 12px;
-      background-color: #0f2027;
       padding: 0 4px;
       color: #00e5ff;
     }
@@ -194,8 +193,7 @@
     }
 
     .patient-bed,
-    .patient-ring,
-    .added-time {
+    .patient-ring {
       font-size: 0.9rem;
       color: #ccc;
     }
@@ -207,18 +205,17 @@
       font-size: 12px;
       font-weight: bold;
       color: #fff;
+      display: inline-block;
+      margin-top: 5px;
+      text-transform: uppercase;
     }
 
     .occupied {
       background: #ff3b3b;
-      padding: 8px 14px;
-      margin-right: 24px;
     }
 
     .connected {
       background: #00c853;
-      padding: 8px 14px;
-      margin-right: 24px;
     }
 
     /* DELETE BUTTON */
@@ -278,93 +275,103 @@
       <input style="color: white;" type="text" id="search" placeholder="Search by name, bed or ring...">
     </div>
     <select id="sort">
-      <option  value="name">Sort by Name</option>
-      <option  value="bed">Sort by Bed</option>
-      <option  value="time">Sort by Added Time</option>
+      <option value="name">Sort by Name</option>
+      <option value="bed">Sort by Bed</option>
+      <option value="time">Sort by Added Time</option>
     </select>
   </div>
 
   <!-- PATIENT LIST -->
   <div id="patient-list"></div>
 
-  <script>
-    let patients = JSON.parse(localStorage.getItem("patients")) || [];
+<script>
+let patients = [];
 
-    function loadPatients() {
-      renderPatients();
-    }
+async function loadPatients() {
+  try {
+    const res = await fetch("http://localhost:5001/patients");
+    patients = await res.json();
+    renderPatients();
+  } catch (err) {
+    console.error("Error fetching patients:", err);
+    patients = [];
+    renderPatients();
+  }
+}
 
-    function renderPatients() {
-      const searchTerm = document.getElementById("search").value.toLowerCase();
-      const sortBy = document.getElementById("sort").value;
+function renderPatients() {
+  const searchTerm = document.getElementById("search").value.toLowerCase();
+  const sortBy = document.getElementById("sort").value;
 
-      let filtered = patients.filter(p =>
-        p.name.toLowerCase().includes(searchTerm) ||
-        p.bed.toString().includes(searchTerm) ||
-        p.ring_id.toLowerCase().includes(searchTerm)
-      );
+  let filtered = patients.filter(p =>
+    p.name.toLowerCase().includes(searchTerm) ||
+    p.bed.toString().includes(searchTerm) ||
+    p.ring_id.toLowerCase().includes(searchTerm)
+  );
 
-      if (sortBy === "name") filtered.sort((a, b) => a.name.localeCompare(b.name));
-      else if (sortBy === "bed") filtered.sort((a, b) => a.bed - b.bed);
-      else if (sortBy === "time") filtered.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  if (sortBy === "name") filtered.sort((a, b) => a.name.localeCompare(b.name));
+  else if (sortBy === "bed") filtered.sort((a, b) => a.bed - b.bed);
 
-      const html = filtered.map(p => `
-        <div class="patient-card">
-          <div class="patient-info">
-            <span class="patient-name">👤 ${p.name}</span>
-            <span class="patient-bed">Bed No: ${p.bed}</span>
-            <span class="patient-ring">Ring ID: ${p.ring_id}</span>
-            <span class="added-time">Added on ${new Date(p.created_at).toLocaleString()}</span>
-          </div>
-          <div>
-            <span class="status ${p.status === "connected" ? "connected" : "occupied"}">
-              ${p.status === "connected" ? "Connected" : "Occupied"}
-            </span>
-            <button class="delete-btn" onclick="deletePatient('${p.ring_id}')">Delete</button>
-          </div>
-        </div>
-      `).join("");
+  document.getElementById("patient-list").innerHTML = filtered.map(p => `
+    <div class="patient-card">
+      <div class="patient-info">
+        <span class="patient-name">👤 ${p.name}</span>
+        <span class="patient-bed">Bed No : ${p.bed}</span>
+        <span class="patient-ring">Ring ID : ${p.ring_id}</span>
+        <span class="status ${p.status === "connected" ? "connected" : "occupied"}">
+          ${p.status ? p.status : "UNKNOWN"}
+        </span>
+      </div>
+      <div>
+        <button class="delete-btn" onclick="deletePatient('${p.ring_id}')">Delete</button>
+      </div>
+    </div>
+  `).join("");
+}
 
-      document.getElementById("patient-list").innerHTML = html;
-    }
+document.getElementById("add-patient-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const name = document.getElementById("name").value;
+  const bed = document.getElementById("bed").value;
+  const ring = document.getElementById("ring").value;
+  const status = document.getElementById("status").value;
 
-    document.getElementById("add-patient-form").addEventListener("submit", e => {
-      e.preventDefault();
-      const name = document.getElementById("name").value;
-      const bed = document.getElementById("bed").value;
-      const ring = document.getElementById("ring").value;
-      const status = document.getElementById("status").value;
-
-      if (patients.some(p => p.ring_id === ring)) {
-        alert("This Ring ID already exists!");
-        return;
-      }
-
-      const newPatient = {
-        name,
-        bed,
-        ring_id: ring,
-        status,
-        created_at: new Date().toISOString()
-      };
-
-      patients.push(newPatient);
-      localStorage.setItem("patients", JSON.stringify(patients));
-
-      renderPatients();
-      e.target.reset();
+  try {
+    const res = await fetch("http://localhost:5001/patients", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, bed, ring_id: ring, status })
     });
 
-    function deletePatient(ring_id) {
-      patients = patients.filter(p => p.ring_id !== ring_id);
-      localStorage.setItem("patients", JSON.stringify(patients));
-      renderPatients();
+    if (res.ok) {
+      alert("Patient added!");
+      loadPatients();
+      e.target.reset();
+    } else {
+      alert("Failed to add patient");
     }
+  } catch (err) {
+    console.error("Error adding patient:", err);
+    alert("Server error");
+  }
+});
 
-    document.getElementById("search").addEventListener("input", renderPatients);
-    document.getElementById("sort").addEventListener("change", renderPatients);
+async function deletePatient(ring_id) {
+  try {
+    const res = await fetch(`http://localhost:5001/patients/${ring_id}`, {
+      method: "DELETE"
+    });
+    if (res.ok) {
+      loadPatients();
+    }
+  } catch (err) {
+    console.error("Error deleting patient:", err);
+  }
+}
 
-    loadPatients();
-  </script>
+// Load initial patients from backend
+loadPatients();
+</script>
+
 </body>
 </html>

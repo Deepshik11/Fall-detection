@@ -215,124 +215,139 @@
     </div>
   </div>
 
+  <h2 class="section-title">🤖 Fall Detection</h2>
+<div id="fall-alerts" class="health-container">
+  <div class="no-alert">✅ No falls detected</div>
+</div>
+
+
   <audio id="health-sound" src="siren-alert-96052_t3q1gL4a.mp3" preload="auto"></audio>
 
-  <script>
-    const healthDiv = document.getElementById("health-alerts");
-    const healthSound = document.getElementById("health-sound");
-    const criticalBanner = document.getElementById("critical-banner");
-    const modal = document.getElementById("detailsModal");
-    const modalContent = document.getElementById("modalContent");
-    const closeModal = document.getElementById("closeModal");
-    healthSound.loop = true;
+<script>
+const healthDiv = document.getElementById("health-alerts");
+const fallDiv = document.getElementById("fall-alerts");
+const healthSound = document.getElementById("health-sound");
+const criticalBanner = document.getElementById("critical-banner");
+const modal = document.getElementById("detailsModal");
+const modalContent = document.getElementById("modalContent");
+const closeModal = document.getElementById("closeModal");
+healthSound.loop = true;
 
-    let alertActive = false;
+let alertActive = false;
 
-    // Unlock audio context on page load using silent AudioContext
-    window.addEventListener('load', () => {
-        try {
-            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            const buffer = audioCtx.createBuffer(1, 1, 22050);
-            const source = audioCtx.createBufferSource();
-            source.buffer = buffer;
-            source.connect(audioCtx.destination);
-            source.start(0);
-            console.log("Audio context unlocked");
-        } catch(e) {
-            console.log("Audio context unlock failed", e);
+// Unlock audio context on page load
+window.addEventListener('load', () => {
+    try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const buffer = audioCtx.createBuffer(1, 1, 22050);
+        const source = audioCtx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(audioCtx.destination);
+        source.start(0);
+        console.log("Audio context unlocked");
+    } catch(e) {
+        console.log("Audio context unlock failed", e);
+    }
+});
+
+async function checkAlerts() {
+    let hasCritical = false;
+
+    // --- 1) Fetch health alerts (ring data) ---
+    try {
+        const res = await fetch("http://localhost:5001/health-status");
+        const data = await res.json();
+
+        if (data.length > 0) {
+            hasCritical = true;
+            let healthHTML = "<ul>";
+            data.forEach((p) => {
+                healthHTML += `
+                  <li class="health-card">
+                    🚨 <b>${p.name}</b> (Bed ${p.bed}) - ${p.problem} 
+                    <br>BP: ${p.bp}, HR: ${p.hr}
+                    <div class="card-actions">
+                      <button class="view-btn" onclick='viewDetails(${JSON.stringify(p)})'>View Details</button>
+                    </div>
+                  </li>`;
+            });
+            healthHTML += "</ul>";
+            healthDiv.innerHTML = healthHTML;
+        } else {
+            healthDiv.innerHTML = '<div class="no-alert">✅ All patients stable</div>';
         }
-    });
+    } catch (err) {
+        healthDiv.innerHTML = `<div class="no-alert" style="color:#ff4444;">❌ Cannot connect to health server</div>`;
+    }
 
-    // Function to check health
-    async function checkHealth() {
-        try {
-            const res = await fetch("http://localhost:5001/health-status");
-            const data = await res.json();
+    // --- 2) Fetch fall detection status ---
+    try {
+        const resFall = await fetch("http://localhost:5000/fall-status");
+        const fallData = await resFall.json();
 
-            if (data.length > 0) {
-                // Show alerts
-                let html = "<ul>";
-                data.forEach((p, index) => {
-                    html += `
-                      <li class="health-card">
-                        🚨 <b>${p.name}</b> (Bed ${p.bed}) - ${p.problem} 
-                        <br>BP: ${p.bp}, HR: ${p.hr}
-                        <div class="card-actions">
-                          <button class="view-btn" onclick='viewDetails(${JSON.stringify(p)})'>View Details</button>
-                        </div>
-                      </li>`;
-                });
-                html += "</ul>";
-                healthDiv.innerHTML = html;
+        if (fallData.fall) {
+            hasCritical = true;
+            fallDiv.innerHTML = `
+              <ul>
+                <li class="health-card fall-alert">
+                  🤖 <b>${fallData.emergency ? "EMERGENCY! FALL CONFIRMED" : "Fall Detected"}</b>
+                  <br>Patient ID: ${fallData.patient_id}
+                  <br>Time: ${fallData.timestamp || "Detecting..."}
+                </li>
+              </ul>`;
+        } else {
+            fallDiv.innerHTML = '<div class="no-alert">✅ No falls detected</div>';
+        }
+    } catch (err) {
+        fallDiv.innerHTML = `<div class="no-alert" style="color:#ff9900;">⚠️ Cannot connect to fall detection server</div>`;
+    }
 
-                // Show critical banner
-                criticalBanner.style.display = "block";
-
-                // Play siren if not already active
-                if (!alertActive) {
-                    healthSound.play().catch(e => console.log("Audio play error:", e));
-                    alertActive = true;
-                }
-
-            } else {
-                healthDiv.innerHTML = '<div class="no-alert">✅ All patients stable</div>';
-                criticalBanner.style.display = "none";
-
-                // Stop siren
-                if (alertActive) {
-                    healthSound.pause();
-                    healthSound.currentTime = 0;
-                    alertActive = false;
-                }
-            }
-        } catch (err) {
-            healthDiv.innerHTML = '<div class="no-alert" style="color:#ff4444;">❌ Cannot connect to health server</div>';
-            criticalBanner.style.display = "none";
-            if (alertActive) {
-                healthSound.pause();
-                healthSound.currentTime = 0;
-                alertActive = false;
-            }
+    // --- Critical Banner & Sound ---
+    if (hasCritical) {
+        criticalBanner.style.display = "block";
+        if (!alertActive) {
+            healthSound.play().catch(e => console.log("Audio play error:", e));
+            alertActive = true;
+        }
+    } else {
+        criticalBanner.style.display = "none";
+        if (alertActive) {
+            healthSound.pause();
+            healthSound.currentTime = 0;
+            alertActive = false;
         }
     }
+}
 
-    function acknowledgeAlert(index) {
-        // remove the alert from the UI
-        const cards = document.querySelectorAll('.health-card');
-        if(cards[index]) {
-          cards[index].remove();
-        }
-        // Optionally send acknowledgment to server
-        console.log("Alert acknowledged at index:", index);
-    }
+function viewDetails(patient) {
+    modal.style.display = "block";
+    modalContent.innerHTML = `
+      <p><b>Name:</b> ${patient.name}</p>
+      <p><b>Bed:</b> ${patient.bed}</p>
+      <p><b>Problem:</b> ${patient.problem}</p>
+      <p><b>BP:</b> ${patient.bp}</p>
+      <p><b>HR:</b> ${patient.hr}</p>
+      <hr>
+      <p>Additional details like vitals trend, medications, and history can appear here.</p>
+    `;
+}
 
-    function viewDetails(patient) {
-        modal.style.display = "block";
-        modalContent.innerHTML = `
-          <p><b>Name:</b> ${patient.name}</p>
-          <p><b>Bed:</b> ${patient.bed}</p>
-          <p><b>Problem:</b> ${patient.problem}</p>
-          <p><b>BP:</b> ${patient.bp}</p>
-          <p><b>HR:</b> ${patient.hr}</p>
-          <hr>
-          <p>Additional details like vitals trend, medications, and history can appear here.</p>
-        `;
-    }
+closeModal.onclick = function() {
+  modal.style.display = "none";
+}
 
-    closeModal.onclick = function() {
-      modal.style.display = "none";
-    }
+window.onclick = function(event) {
+  if (event.target == modal) {
+    modal.style.display = "none";
+  }
+}
 
-    window.onclick = function(event) {
-      if (event.target == modal) {
-        modal.style.display = "none";
-      }
-    }
+// Run immediately and every 5 seconds
+checkAlerts();
+setInterval(checkAlerts, 5000);
+</script>
 
-    // Run immediately and every 5 seconds
-    checkHealth();
-    setInterval(checkHealth, 5000);
-  </script>
+
 
 </body>
 </html>
